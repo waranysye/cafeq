@@ -1,0 +1,180 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  password     String
+  role         String        @default("customer")
+
+  reservations Reservation[]
+  queues       Queue[]
+  orders       Order[]
+  voucherUsages VoucherUsage[]
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Branch {
+  id           Int           @id @default(autoincrement())
+  name         String
+  location     String
+
+  tables       CafeTable[]
+  queues       Queue[]
+  reservations Reservation[]
+  orders       Order[]
+
+  createdAt    DateTime      @default(now())
+}
+
+model Menu {
+  id           Int           @id @default(autoincrement())
+  category     String
+  subCategory  String
+  name         String
+  description  String?
+  price        Float
+  image        String?
+  available    Boolean       @default(true)
+  stock        Int           @default(25)
+
+  orderItems   OrderItem[]
+
+  createdAt    DateTime      @default(now())
+}
+
+model CafeTable {
+  id           Int           @id @default(autoincrement())
+  number       Int           @unique
+  capacity     Int
+  area         String
+  status       String        @default("available")
+
+  branchId     Int?
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+
+  reservations Reservation[]
+  orders       Order[]
+  queues       Queue[]
+
+  createdAt    DateTime      @default(now())
+}
+
+model Reservation {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  tableId      Int
+  branchId     Int?
+
+  people       Int
+  date         DateTime
+  status       String        @default("pending")
+
+  user         User          @relation(fields: [userId], references: [id])
+  cafeTable    CafeTable     @relation(fields: [tableId], references: [id])
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  orders       Order[]
+
+  createdAt    DateTime      @default(now())
+}
+
+model Queue {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  branchId     Int?
+  tableId      Int?
+
+  number       Int
+  area         String        @default("Indoor")
+  status       String        @default("waiting")
+  hostName     String?
+
+  user         User          @relation(fields: [userId], references: [id])
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  cafeTable    CafeTable?    @relation(fields: [tableId], references: [id])
+  orders       Order[]
+
+  createdAt    DateTime      @default(now())
+}
+
+model Order {
+  id            Int            @id @default(autoincrement())
+  userId        Int
+  branchId      Int?
+  tableId       Int?
+  queueId       Int?
+  reservationId Int?
+
+  status        String         @default("pending") // pending, preparing, ready, served
+  totalAmount   Float
+  paymentType   String?
+
+  items         OrderItem[]
+
+  user          User           @relation(fields: [userId], references: [id])
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  cafeTable     CafeTable?     @relation(fields: [tableId], references: [id])
+  queue         Queue?         @relation(fields: [queueId], references: [id])
+  reservation   Reservation?   @relation(fields: [reservationId], references: [id])
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model OrderItem {
+  id           Int           @id @default(autoincrement())
+  orderId      Int
+  menuId       Int
+
+  quantity     Int
+  price        Float
+  notes        String?
+
+  order        Order         @relation(fields: [orderId], references: [id])
+  menu         Menu          @relation(fields: [menuId], references: [id])
+}
+
+model Voucher {
+  id             Int            @id @default(autoincrement())
+  code           String         @unique
+  discount       Float
+  maxUsesPerUser Int            @default(1)
+  description    String?
+  active         Boolean        @default(true)
+
+  usages         VoucherUsage[]
+
+  createdAt      DateTime       @default(now())
+}
+
+model VoucherUsage {
+  id        Int      @id @default(autoincrement())
+  voucherId Int
+  userId    Int
+  usedAt    DateTime @default(now())
+
+  voucher   Voucher  @relation(fields: [voucherId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     // null means it's for Admin
+  title     String
+  message   String
+  type      String   // 'queue', 'booking', 'order', 'voucher'
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
